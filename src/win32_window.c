@@ -1175,12 +1175,36 @@ static LRESULT CALLBACK windowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
                 case GLFW_HITTEST_TITLEBAR:		return HTCAPTION;
                 case GLFW_HITTEST_MINIMIZE:	    return HTMINBUTTON;
                 case GLFW_HITTEST_MAXIMIZE:	    return HTMAXBUTTON;
+				case GLFW_HITTEST_RESTORE:		return HTMAXBUTTON;
                 case GLFW_HITTEST_CLOSE:		return HTCLOSE;
             }
 
             // NOTE: Fail safe, c++ bool or other value violation could otherwise cause severe bugs
             return HTCLIENT;
         }
+
+        // NOTE: Disabled titlebar will for some reason force legacy Window 95 rendering menu buttons
+        // this will interrupt the default behavior
+        // this also replaces the behavior of the buttons
+        case WM_NCLBUTTONDOWN:
+		case WM_NCLBUTTONUP:
+		{
+			bool isInButtons = wParam == HTMINBUTTON || wParam == HTMAXBUTTON || wParam == HTCLOSE;
+			if (window->titlebar || !isInButtons)
+				break;
+
+			if (uMsg == WM_NCLBUTTONUP)
+			{
+				switch (wParam)
+				{
+					case HTMINBUTTON:		ShowWindow(hWnd, SW_MINIMIZE); break;
+					case HTMAXBUTTON:		if (window->resizable) { ShowWindow(hWnd, window->win32.maximized ? SW_RESTORE : SW_MAXIMIZE); } break;
+					case HTCLOSE:			PostMessage(hWnd, WM_CLOSE, 0, 0); break;
+				}
+			}
+
+			return 0;
+		}
 
         case WM_MOVE:
         {
